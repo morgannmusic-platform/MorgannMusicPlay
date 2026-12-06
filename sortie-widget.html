@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morgann Music Play — Lecteur</title>
+    <style>
+        :root {
+            --accent: #ff4fa0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+            color: #1d1d1f;
+            background: #fff9f2;
+        }
+
+        .widget {
+            position: relative;
+            display: grid;
+            grid-template-columns: 138px minmax(0, 1fr);
+            gap: 20px;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            min-height: 180px;
+            padding: 18px 22px;
+            background: #ffffff;
+            border: 1px solid rgba(29, 29, 31, .07);
+        }
+
+        .brand {
+            position: absolute;
+            top: 12px;
+            right: 14px;
+            height: 24px;
+            opacity: .95;
+        }
+
+        .cover {
+            width: 138px;
+            height: 138px;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #f1ede8;
+            box-shadow: 0 8px 18px rgba(0, 0, 0, .12);
+        }
+
+        .cover img,
+        .cover video {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .content {
+            min-width: 0;
+            padding-right: 34px;
+        }
+
+        .type {
+            margin-bottom: 5px;
+            color: var(--accent);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0 0 3px;
+            color: #1d1d1f;
+            font-size: clamp(19px, 4vw, 31px);
+            line-height: 1.08;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .artist {
+            margin: 0 0 14px;
+            color: #6e6e73;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        button {
+            width: 36px;
+            height: 36px;
+            border: 0;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            color: #1d1d1f;
+            background: rgba(255, 79, 160, .10);
+            font-size: 14px;
+        }
+
+        #play {
+            width: 46px;
+            height: 46px;
+            color: #fff;
+            background: var(--accent);
+            font-size: 17px;
+        }
+
+        .trackline {
+            flex: 1;
+            min-width: 60px;
+        }
+
+        .trackname {
+            margin-bottom: 7px;
+            font-size: 12px;
+            color: #1d1d1f;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            margin: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .time {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+            color: #8e8e93;
+            font-size: 10px;
+        }
+
+        .status {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            background: #fff9f2;
+            color: #1d1d1f;
+            text-align: center;
+            padding: 20px;
+        }
+
+        @media (max-width: 520px) {
+            .widget {
+                grid-template-columns: 112px minmax(0, 1fr);
+                gap: 14px;
+                padding: 14px;
+            }
+
+            .cover {
+                width: 112px;
+                height: 112px;
+                border-radius: 13px;
+            }
+
+            .brand {
+                height: 20px;
+            }
+
+            .content {
+                padding-right: 24px;
+            }
+
+            .artist {
+                margin-bottom: 9px;
+            }
+
+            .controls {
+                gap: 7px;
+            }
+
+            button {
+                width: 32px;
+                height: 32px;
+            }
+
+            #play {
+                width: 40px;
+                height: 40px;
+            }
+
+            .trackline {
+                min-width: 40px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="widget" id="widget">
+        <img class="brand" src="/assets/img/icon/logo.svg" alt="Morgann Music Play">
+        <div class="cover" id="cover"></div>
+        <section class="content">
+            <div class="type" id="type">Sortie musicale</div>
+            <h1 id="title">Chargement…</h1>
+            <p class="artist" id="artist">Morgann Music Play</p>
+            <div class="controls">
+                <button id="previous" title="Piste précédente" aria-label="Piste précédente">&#9664;&#9664;</button>
+                <button id="play" title="Lecture" aria-label="Lecture">&#9654;</button>
+                <button id="next" title="Piste suivante" aria-label="Piste suivante">&#9654;&#9654;</button>
+                <div class="trackline">
+                    <div class="trackname" id="trackname">Aucune piste</div>
+                    <input id="progress" type="range" min="0" max="100" value="0" aria-label="Progression">
+                    <div class="time"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+                </div>
+            </div>
+        </section>
+        <audio id="audio" preload="metadata"></audio>
+    </main>
+
+    <script>
+        const API_WORKER = "https://api.worker.mm-cp.uk";
+        const params = new URLSearchParams(location.search);
+        const releaseId = params.get("id");
+        const audio = document.getElementById("audio");
+        const playButton = document.getElementById("play");
+        const progress = document.getElementById("progress");
+        let tracks = [];
+        let currentTrack = 0;
+
+        function getMediaUrl(url) {
+            if (!url) return "";
+            if (/^https?:\/\//i.test(url)) return `${API_WORKER}/api/proxy-download?url=${encodeURIComponent(url)}`;
+            return `${API_WORKER}/api/files/${url.replace(/^\//, "")}`;
+        }
+
+        function escapeHtml(value) {
+            const div = document.createElement("div");
+            div.textContent = value == null ? "" : String(value);
+            return div.innerHTML;
+        }
+
+        function formatTime(seconds) {
+            if (!Number.isFinite(seconds)) return "0:00";
+            const minutes = Math.floor(seconds / 60);
+            return `${minutes}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+        }
+
+        async function loadRelease() {
+            if (!releaseId) return showError("Aucune sortie spécifiée.");
+            try {
+                const response = await fetch(`${API_WORKER}/api/releases/${encodeURIComponent(releaseId)}`);
+                if (!response.ok) throw new Error("Sortie introuvable");
+                const release = await response.json();
+
+                const version = release.versionLine || release.version_line || release.version || "";
+                const title = version ? `${release.title} (${version})` : (release.title || "Sortie musicale");
+                const artist = release.artistName || "Artiste inconnu";
+                const coverUrl = getMediaUrl(release.animatedCoverUrl || release.coverUrl);
+                const isAnimated = /\.(mp4|mov|webm)(?:$|\?|#)/i.test(release.animatedCoverUrl || "");
+
+                document.title = `${title} — Morgann Music Play`;
+                document.getElementById("title").textContent = title;
+                document.getElementById("artist").textContent = artist;
+                document.getElementById("type").textContent = release.type || "Sortie musicale";
+
+                const cover = document.getElementById("cover");
+                cover.innerHTML = isAnimated
+                    ? `<video src="${escapeHtml(coverUrl)}" autoplay loop muted playsinline></video>`
+                    : `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}">`;
+
+                tracks = Array.isArray(release.tracks) ? release.tracks : [];
+                if (tracks.length) loadTrack(0, false);
+                else document.getElementById("trackname").textContent = "Aucune piste disponible";
+            } catch (error) {
+                console.error(error);
+                showError("Impossible de charger cette sortie.");
+            }
+        }
+
+        function loadTrack(index, autoplay) {
+            if (!tracks.length) return;
+            currentTrack = (index + tracks.length) % tracks.length;
+            const track = tracks[currentTrack];
+            const title = typeof track === "object" ? (track.title || track.name || `Piste ${currentTrack + 1}`) : track;
+            const version = typeof track === "object" ? (track.version || track.versionLine || track.version_line || "") : "";
+            const fullTitle = version ? `${title} (${version})` : title;
+            const url = typeof track === "object" ? getMediaUrl(track.fileUrl || track.url) : "";
+
+            document.getElementById("trackname").textContent = fullTitle;
+            progress.value = 0;
+            document.getElementById("elapsed").textContent = "0:00";
+            document.getElementById("duration").textContent = formatTime(Number(track.durationSeconds) || 0);
+
+            if (!url) {
+                document.getElementById("trackname").textContent = `${fullTitle} — audio indisponible`;
+                return;
+            }
+            audio.src = url;
+            if (autoplay) audio.play().catch(() => { });
+        }
+
+        function showError(message) {
+            document.getElementById("widget").innerHTML = `<div class="status">${escapeHtml(message)}</div>`;
+        }
+
+        playButton.addEventListener("click", () => {
+            if (!audio.src) return;
+            if (audio.paused) audio.play().catch(() => { });
+            else audio.pause();
+        });
+        document.getElementById("previous").addEventListener("click", () => loadTrack(currentTrack - 1, true));
+        document.getElementById("next").addEventListener("click", () => loadTrack(currentTrack + 1, true));
+
+        audio.addEventListener("play", () => { playButton.innerHTML = "&#10074;&#10074;"; });
+        audio.addEventListener("pause", () => { playButton.innerHTML = "&#9654;"; });
+        audio.addEventListener("loadedmetadata", () => {
+            document.getElementById("duration").textContent = formatTime(audio.duration);
+        });
+        audio.addEventListener("timeupdate", () => {
+            document.getElementById("elapsed").textContent = formatTime(audio.currentTime);
+            progress.value = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+        });
+        audio.addEventListener("ended", () => loadTrack(currentTrack + 1, true));
+        progress.addEventListener("input", () => {
+            if (audio.duration) audio.currentTime = (Number(progress.value) / 100) * audio.duration;
+        });
+
+        loadRelease();
+    </script>
+</body>
+
+</html>

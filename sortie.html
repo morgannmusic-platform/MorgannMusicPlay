@@ -914,7 +914,10 @@
 
             document.getElementById('share-link-input').value = currentUrl;
 
-            const iframeCode = `<iframe src="${currentUrl}" width="100%" height="500" style="border:none;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.15);" allow="encrypted-media" title="${releaseTitle}"></iframe>`;
+            const widgetUrl = new URL('sortie-widget.html', window.location.href);
+            widgetUrl.search = new URLSearchParams(window.location.search).toString();
+
+            const iframeCode = `<iframe src="${widgetUrl.href}" width="520" height="180" style="border:none;border-radius:16px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.10);" allow="autoplay; encrypted-media" title="Lecteur Morgann Music Play — ${releaseTitle}"></iframe>`;
             document.getElementById('share-iframe-input').value = iframeCode;
 
             document.getElementById('share-modal').classList.add('active');
