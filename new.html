@@ -273,6 +273,32 @@
             return `${API_WORKER}/api/files/${cleanPath}`;
         }
 
+        function hasCatalogMmcp(rel) {
+            if (!rel || typeof rel !== "object") return false;
+
+            const parseBool = (val) => {
+                if (typeof val === "boolean") return val;
+                if (typeof val === "number") return val === 1;
+                if (typeof val === "string") {
+                    const v = val.trim().toLowerCase();
+                    if (["1", "true", "oui", "yes", "on", "actif", "active"].includes(v)) return true;
+                    if (["0", "false", "non", "no", "off", "inactif", "inactive", ""].includes(v)) return false;
+                }
+                return null;
+            };
+
+            const catalogKeys = Object.keys(rel).filter(k => /catalo/i.test(k));
+            if (catalogKeys.length > 0) {
+                return catalogKeys.some(k => parseBool(rel[k]) === true);
+            }
+
+            if (Array.isArray(rel.platforms)) {
+                return rel.platforms.some(p => /catalo.*mmcp|mmcp.*catalo/i.test(String(p || "")));
+            }
+
+            return false;
+        }
+
         async function loadData() {
             try {
                 const [releasesRes, artistsRes] = await Promise.all([
@@ -280,7 +306,8 @@
                     fetch(`${API_WORKER}/api/artists`).then(res => res.json())
                 ]);
 
-                const releases = releasesRes.releases || releasesRes || [];
+                const rawReleases = releasesRes.releases || releasesRes || [];
+                const releases = rawReleases.filter(hasCatalogMmcp);
                 const artists = artistsRes.artists || artistsRes || [];
 
                 // 1. Dernières sorties (statut "direct") triées par date décroissante

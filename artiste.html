@@ -600,6 +600,28 @@
             return `${API_BASE}${cleanPath.startsWith('/api/') ? cleanPath : '/api/files' + cleanPath}`;
         }
 
+        function hasCatalogMmcp(rel) {
+            if (!rel || typeof rel !== "object") return false;
+            const parseBool = (val) => {
+                if (typeof val === "boolean") return val;
+                if (typeof val === "number") return val === 1;
+                if (typeof val === "string") {
+                    const v = val.trim().toLowerCase();
+                    if (["1", "true", "oui", "yes", "on", "actif", "active"].includes(v)) return true;
+                    if (["0", "false", "non", "no", "off", "inactif", "inactive", ""].includes(v)) return false;
+                }
+                return null;
+            };
+            const catalogKeys = Object.keys(rel).filter(k => /catalo/i.test(k));
+            if (catalogKeys.length > 0) {
+                return catalogKeys.some(k => parseBool(rel[k]) === true);
+            }
+            if (Array.isArray(rel.platforms)) {
+                return rel.platforms.some(p => /catalo.*mmcp|mmcp.*catalo/i.test(String(p || "")));
+            }
+            return false;
+        }
+
         async function loadArtistPage() {
             const urlParams = new URLSearchParams(window.location.search);
             const artistId = urlParams.get('id') || urlParams.get('artiste') || urlParams.get('name');
@@ -790,24 +812,35 @@
                 mainGrid.classList.add('hidden');
             }
 
-            // --- FILTRAGE DES SORTIES (Statut direct uniquement et tri par release_date) ---
+            // --- FILTRAGE DES SORTIES (direct + prochaines sorties avec Catalogue MMCP activé) ---
             const artistReleases = allReleases
-                .filter(r =>
-                    ((r.artistName && r.artistName.toLowerCase() === name.toLowerCase()) ||
-                        (r.artist_name && r.artist_name.toLowerCase() === name.toLowerCase())) &&
-                    (r.status === 'direct' || r.statut === 'direct')
-                )
+                .filter(r => {
+                    const sameArtist =
+                        (r.artistName && r.artistName.toLowerCase() === name.toLowerCase()) ||
+                        (r.artist_name && r.artist_name.toLowerCase() === name.toLowerCase());
+                    if (!sameArtist) return false;
+
+                    const status = (r.status || r.statut || '').toLowerCase();
+                    if (status === 'direct') return true;
+                    if ((status === 'livrée' || status === 'livree') && hasCatalogMmcp(r)) return true;
+                    return false;
+                })
                 .sort((a, b) => {
                     const dateA = new Date(a.release_date || a.releaseDate || 0);
                     const dateB = new Date(b.release_date || b.releaseDate || 0);
                     return dateB - dateA; // Plus récent en premier
                 });
 
-            // Gestion de la dernière sortie
-            const latest = artistReleases.length > 0 ? artistReleases[0] : null;
+            // Gestion de la dernière sortie (priorité aux sorties déjà en direct)
+            const directOnly = artistReleases.filter(r => (r.status || r.statut || '').toLowerCase() === 'direct');
+            const latest = directOnly.length > 0 ? directOnly[0] : (artistReleases.length > 0 ? artistReleases[0] : null);
 
             if (latest) {
                 const coverRaw = latest.coverUrl || latest.cover_url || '';
+                const latestStatus = (latest.status || latest.statut || '').toLowerCase();
+                const isUpcomingLatest = latestStatus === 'livrée' || latestStatus === 'livree';
+
+                document.querySelector('#latestReleaseCard .latest-header').innerText = isUpcomingLatest ? 'Prochainement' : 'Dernière sortie';
                 document.getElementById('latestCover').src = resolveImageUrl(coverRaw);
                 document.getElementById('latestTitle').innerText = latest.title || "Titre récent";
                 document.getElementById('latestArtist').innerText = latest.artistName || latest.artist_name || name;
@@ -835,41 +868,33 @@
                 }
             });
 
+            const renderReleaseCard = (r, fallbackType) => {
+                const cover = resolveImageUrl(r.coverUrl || r.cover_url || '');
+                const title = r.title || fallbackType;
+                const relId = r.id || r._id || '';
+                const rType = r.type || r.releaseType || fallbackType;
+                const status = (r.status || r.statut || '').toLowerCase();
+                const isUpcoming = status === 'livrée' || status === 'livree';
+                const subLabel = isUpcoming ? `Bientôt • ${r.release_date || r.releaseDate || rType}` : rType;
+
+                return `
+                    <a href="sortie.html?id=${relId}" class="release-item-card">
+                        <img src="${cover}" alt="${title}" class="release-item-cover" loading="lazy">
+                        <div class="release-item-info">
+                            <div class="release-item-title" title="${title}">${title}</div>
+                            <div class="release-item-type">${subLabel}</div>
+                        </div>
+                    </a>
+                `;
+            };
+
             if (albums.length > 0) {
-                albumsGrid.innerHTML = albums.map(r => {
-                    const cover = resolveImageUrl(r.coverUrl || r.cover_url || '');
-                    const title = r.title || 'Album';
-                    const relId = r.id || r._id || '';
-                    const rType = r.type || r.releaseType || 'Album';
-                    return `
-                        <a href="sortie.html?id=${relId}" class="release-item-card">
-                            <img src="${cover}" alt="${title}" class="release-item-cover" loading="lazy">
-                            <div class="release-item-info">
-                                <div class="release-item-title" title="${title}">${title}</div>
-                                <div class="release-item-type">${rType}</div>
-                            </div>
-                        </a>
-                    `;
-                }).join('');
+                albumsGrid.innerHTML = albums.map(r => renderReleaseCard(r, 'Album')).join('');
                 albumsSection.classList.remove('hidden');
             }
 
             if (singlesEps.length > 0) {
-                singlesGrid.innerHTML = singlesEps.map(r => {
-                    const cover = resolveImageUrl(r.coverUrl || r.cover_url || '');
-                    const title = r.title || 'Single';
-                    const relId = r.id || r._id || '';
-                    const rType = r.type || r.releaseType || 'Single / EP';
-                    return `
-                        <a href="sortie.html?id=${relId}" class="release-item-card">
-                            <img src="${cover}" alt="${title}" class="release-item-cover" loading="lazy">
-                            <div class="release-item-info">
-                                <div class="release-item-title" title="${title}">${title}</div>
-                                <div class="release-item-type">${rType}</div>
-                            </div>
-                        </a>
-                    `;
-                }).join('');
+                singlesGrid.innerHTML = singlesEps.map(r => renderReleaseCard(r, 'Single / EP')).join('');
                 singlesSection.classList.remove('hidden');
             }
         }

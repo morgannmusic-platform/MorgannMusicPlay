@@ -146,6 +146,21 @@
             transition: color 0.5s ease;
         }
 
+        .upcoming-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.85);
+            color: #1d1d1f;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            width: fit-content;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
         .release-hero h1 {
             font-size: 3rem;
             font-weight: 800;
@@ -233,6 +248,16 @@
             transform: translateX(4px);
         }
 
+        .track-item.track-locked {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .track-item.track-locked:hover {
+            background: transparent;
+            transform: none;
+        }
+
         .track-left {
             display: flex;
             align-items: center;
@@ -271,6 +296,15 @@
             font-size: 0.9rem;
             opacity: 0.6;
             color: #1d1d1f;
+        }
+
+        .track-locked-badge {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #6e6e73;
+            background: rgba(0, 0, 0, 0.06);
+            padding: 4px 10px;
+            border-radius: 999px;
         }
 
         .btn-track-menu {
@@ -423,9 +457,36 @@
         .loading-container,
         .error-container {
             text-align: center;
-            padding: 60px;
+            padding: 60px 20px;
             font-size: 1.1rem;
-            opacity: 0.7;
+            opacity: 0.85;
+        }
+
+        .unavailable-card {
+            max-width: 480px;
+            margin: 60px auto;
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 36px 28px;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .unavailable-card h2 {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #1d1d1f;
+        }
+
+        .unavailable-card p {
+            font-size: 0.95rem;
+            color: #6e6e73;
+            line-height: 1.5;
         }
 
         /* Adaptations pour mobile */
@@ -573,6 +634,28 @@
             return `${API_WORKER}/api/files/${cleanPath}`;
         }
 
+        function hasCatalogMmcp(rel) {
+            if (!rel || typeof rel !== "object") return false;
+            const parseBool = (val) => {
+                if (typeof val === "boolean") return val;
+                if (typeof val === "number") return val === 1;
+                if (typeof val === "string") {
+                    const v = val.trim().toLowerCase();
+                    if (["1", "true", "oui", "yes", "on", "actif", "active"].includes(v)) return true;
+                    if (["0", "false", "non", "no", "off", "inactif", "inactive", ""].includes(v)) return false;
+                }
+                return null;
+            };
+            const catalogKeys = Object.keys(rel).filter(k => /catalo/i.test(k));
+            if (catalogKeys.length > 0) {
+                return catalogKeys.some(k => parseBool(rel[k]) === true);
+            }
+            if (Array.isArray(rel.platforms)) {
+                return rel.platforms.some(p => /catalo.*mmcp|mmcp.*catalo/i.test(String(p || "")));
+            }
+            return false;
+        }
+
         const urlParams = new URLSearchParams(window.location.search);
         const releaseId = urlParams.get('id');
 
@@ -588,6 +671,23 @@
                 const res = await fetch(`${API_WORKER}/api/releases/${releaseId}`);
                 if (!res.ok) throw new Error("Sortie introuvable");
                 const release = await res.json();
+
+                const status = (release.status || release.statut || '').toLowerCase();
+                const isDirect = status === 'direct';
+                const isUpcoming = status === 'livrée' || status === 'livree';
+                const isCatalogEnabled = hasCatalogMmcp(release);
+
+                if (!isCatalogEnabled || (!isDirect && !isUpcoming)) {
+                    document.getElementById('page-meta-title').innerText = "Sortie indisponible - Morgann Music Play";
+                    container.innerHTML = `
+                        <div class="unavailable-card">
+                            <h2>Sortie indisponible</h2>
+                            <p>Cette sortie n'est pas disponible à l'écoute sur Morgann Music Play.</p>
+                            <button class="btn-share" style="width: auto; margin-top: 8px;" onclick="window.location.href='index.html'">Retour à l'accueil</button>
+                        </div>
+                    `;
+                    return;
+                }
 
                 const rawCoverUrl = release.animatedCoverUrl || release.coverUrl;
                 const coverSrc = getMediaUrl(rawCoverUrl);
@@ -647,7 +747,7 @@
                 }
 
                 const tracks = release.tracks || [];
-                if (tracks.length > 0 && tracks[0].fileUrl) {
+                if (!isUpcoming && tracks.length > 0 && tracks[0].fileUrl) {
                     const primaryAudioWavUrl = getMediaUrl(tracks[0].fileUrl);
                     document.getElementById('og-audio').setAttribute('content', primaryAudioWavUrl);
                 }
@@ -682,6 +782,7 @@
                             <button class="btn-share btn-share-desktop" onclick="openShareModal()">🔗 Partager / Intégrer</button>
                         </div>
                         <div class="release-info">
+                            ${isUpcoming ? `<div class="upcoming-banner">⏳ Prochainement • Sortie prévue le ${formattedLongDate}</div>` : ''}
                             <span class="release-type">${release.type || 'Single'}</span>
                             <h1 id="release-title">${displayTitle}</h1>
                             <div class="artist-name" onclick="goToArtist('${artistName.replace(/'/g, "\\'")}')">${artistName}</div>
@@ -720,6 +821,21 @@
                         // Gestion de la version de la piste entre parenthèses
                         let trackVersion = typeof track === 'object' ? (track.version || track.versionLine || track.version_line || "") : "";
                         let fullTrackTitle = trackVersion ? `${trackTitle} (${trackVersion})` : trackTitle;
+
+                        if (isUpcoming) {
+                            return `
+                                <div class="track-item track-locked" title="Disponible le ${formattedLongDate}">
+                                    <div class="track-left">
+                                        <span class="track-number">${index + 1}</span>
+                                        <span class="track-title">${fullTrackTitle}</span>
+                                    </div>
+                                    <div class="track-right">
+                                        <span class="track-locked-badge">Bientôt disponible</span>
+                                        <div class="track-duration">${track.duration || ''}</div>
+                                    </div>
+                                </div>
+                            `;
+                        }
 
                         const trackFileUrl = getMediaUrl(track.fileUrl || track.url);
 

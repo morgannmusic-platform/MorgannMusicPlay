@@ -119,6 +119,11 @@
             font-size: 14px;
         }
 
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
         #play {
             width: 46px;
             height: 46px;
@@ -149,6 +154,11 @@
             cursor: pointer;
         }
 
+        input[type="range"]:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
         .time {
             display: flex;
             justify-content: space-between;
@@ -166,6 +176,7 @@
             color: #1d1d1f;
             text-align: center;
             padding: 20px;
+            font-weight: 600;
         }
 
         @media (max-width: 520px) {
@@ -242,14 +253,39 @@
         const releaseId = params.get("id");
         const audio = document.getElementById("audio");
         const playButton = document.getElementById("play");
+        const prevButton = document.getElementById("previous");
+        const nextButton = document.getElementById("next");
         const progress = document.getElementById("progress");
         let tracks = [];
         let currentTrack = 0;
+        let isUpcomingRelease = false;
 
         function getMediaUrl(url) {
             if (!url) return "";
             if (/^https?:\/\//i.test(url)) return `${API_WORKER}/api/proxy-download?url=${encodeURIComponent(url)}`;
             return `${API_WORKER}/api/files/${url.replace(/^\//, "")}`;
+        }
+
+        function hasCatalogMmcp(rel) {
+            if (!rel || typeof rel !== "object") return false;
+            const parseBool = (val) => {
+                if (typeof val === "boolean") return val;
+                if (typeof val === "number") return val === 1;
+                if (typeof val === "string") {
+                    const v = val.trim().toLowerCase();
+                    if (["1", "true", "oui", "yes", "on", "actif", "active"].includes(v)) return true;
+                    if (["0", "false", "non", "no", "off", "inactif", "inactive", ""].includes(v)) return false;
+                }
+                return null;
+            };
+            const catalogKeys = Object.keys(rel).filter(k => /catalo/i.test(k));
+            if (catalogKeys.length > 0) {
+                return catalogKeys.some(k => parseBool(rel[k]) === true);
+            }
+            if (Array.isArray(rel.platforms)) {
+                return rel.platforms.some(p => /catalo.*mmcp|mmcp.*catalo/i.test(String(p || "")));
+            }
+            return false;
         }
 
         function escapeHtml(value) {
@@ -271,6 +307,17 @@
                 if (!response.ok) throw new Error("Sortie introuvable");
                 const release = await response.json();
 
+                const status = (release.status || release.statut || "").toLowerCase();
+                const isDirect = status === "direct";
+                const isUpcoming = status === "livrée" || status === "livree";
+                const isCatalogEnabled = hasCatalogMmcp(release);
+
+                if (!isCatalogEnabled || (!isDirect && !isUpcoming)) {
+                    return showError("Sortie indisponible.");
+                }
+
+                isUpcomingRelease = isUpcoming;
+
                 const version = release.versionLine || release.version_line || release.version || "";
                 const title = version ? `${release.title} (${version})` : (release.title || "Sortie musicale");
                 const artist = release.artistName || "Artiste inconnu";
@@ -280,7 +327,9 @@
                 document.title = `${title} — Morgann Music Play`;
                 document.getElementById("title").textContent = title;
                 document.getElementById("artist").textContent = artist;
-                document.getElementById("type").textContent = release.type || "Sortie musicale";
+                document.getElementById("type").textContent = isUpcoming
+                    ? `Prochainement • ${release.releaseDate || release.type || "Sortie musicale"}`
+                    : (release.type || "Sortie musicale");
 
                 const cover = document.getElementById("cover");
                 cover.innerHTML = isAnimated
@@ -288,6 +337,18 @@
                     : `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}">`;
 
                 tracks = Array.isArray(release.tracks) ? release.tracks : [];
+
+                if (isUpcomingRelease) {
+                    playButton.disabled = true;
+                    prevButton.disabled = true;
+                    nextButton.disabled = true;
+                    progress.disabled = true;
+                    document.getElementById("trackname").textContent = release.releaseDate
+                        ? `Bientôt disponible (${release.releaseDate})`
+                        : "Bientôt disponible";
+                    return;
+                }
+
                 if (tracks.length) loadTrack(0, false);
                 else document.getElementById("trackname").textContent = "Aucune piste disponible";
             } catch (error) {
@@ -297,7 +358,7 @@
         }
 
         function loadTrack(index, autoplay) {
-            if (!tracks.length) return;
+            if (!tracks.length || isUpcomingRelease) return;
             currentTrack = (index + tracks.length) % tracks.length;
             const track = tracks[currentTrack];
             const title = typeof track === "object" ? (track.title || track.name || `Piste ${currentTrack + 1}`) : track;
@@ -323,12 +384,12 @@
         }
 
         playButton.addEventListener("click", () => {
-            if (!audio.src) return;
+            if (isUpcomingRelease || !audio.src) return;
             if (audio.paused) audio.play().catch(() => { });
             else audio.pause();
         });
-        document.getElementById("previous").addEventListener("click", () => loadTrack(currentTrack - 1, true));
-        document.getElementById("next").addEventListener("click", () => loadTrack(currentTrack + 1, true));
+        prevButton.addEventListener("click", () => loadTrack(currentTrack - 1, true));
+        nextButton.addEventListener("click", () => loadTrack(currentTrack + 1, true));
 
         audio.addEventListener("play", () => { playButton.innerHTML = "&#10074;&#10074;"; });
         audio.addEventListener("pause", () => { playButton.innerHTML = "&#9654;"; });
@@ -341,7 +402,7 @@
         });
         audio.addEventListener("ended", () => loadTrack(currentTrack + 1, true));
         progress.addEventListener("input", () => {
-            if (audio.duration) audio.currentTime = (Number(progress.value) / 100) * audio.duration;
+            if (!isUpcomingRelease && audio.duration) audio.currentTime = (Number(progress.value) / 100) * audio.duration;
         });
 
         loadRelease();
