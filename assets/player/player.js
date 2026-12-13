@@ -14,6 +14,8 @@ document.addEventListener("DOMContentLoaded", () => {
 function initPlayerLogic() {
     const audio = document.getElementById("audio-element");
     const toggleBtn = document.getElementById("player-toggle");
+    const prevBtn = document.getElementById("player-prev");
+    const nextBtn = document.getElementById("player-next");
     const titleEl = document.getElementById("player-title");
     const artistEl = document.getElementById("player-artist");
     const coverEl = document.getElementById("player-cover");
@@ -21,8 +23,122 @@ function initPlayerLogic() {
     if (!audio || !toggleBtn) return;
 
     let isPlaying = false;
+    let currentTrack = null;
 
-    // 1. Sauvegarder l'état de la lecture juste avant de quitter la page
+    function resolveArtworkUrl(url) {
+        if (!url) return new URL("/assets/img/icon/logo.svg", window.location.origin).href;
+        try {
+            return new URL(url, window.location.origin).href;
+        } catch {
+            return url;
+        }
+    }
+
+    function updateMediaSession(track) {
+        if (!("mediaSession" in navigator)) return;
+
+        const title = track.title || "Morceau sans titre";
+        const artist = track.artist || "Morgann Music";
+        const album = track.album || "Morgann Music Play";
+        const artworkUrl = resolveArtworkUrl(track.cover);
+
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: title,
+            artist: artist,
+            album: album,
+            artwork: [
+                { src: artworkUrl, sizes: "96x96" },
+                { src: artworkUrl, sizes: "128x128" },
+                { src: artworkUrl, sizes: "192x192" },
+                { src: artworkUrl, sizes: "256x256" },
+                { src: artworkUrl, sizes: "384x384" },
+                { src: artworkUrl, sizes: "512x512" }
+            ]
+        });
+
+        navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+    }
+
+    function updatePositionState() {
+        if (!("mediaSession" in navigator) || !("setPositionState" in navigator.mediaSession)) return;
+        if (!audio.duration || isNaN(audio.duration) || !isFinite(audio.duration)) return;
+
+        try {
+            navigator.mediaSession.setPositionState({
+                duration: audio.duration,
+                playbackRate: audio.playbackRate || 1,
+                position: Math.min(audio.currentTime || 0, audio.duration)
+            });
+        } catch (e) { }
+    }
+
+    if ("mediaSession" in navigator) {
+        navigator.mediaSession.setActionHandler("play", () => {
+            if (!audio.src) return;
+            audio.play();
+        });
+
+        navigator.mediaSession.setActionHandler("pause", () => {
+            audio.pause();
+        });
+
+        navigator.mediaSession.setActionHandler("previoustrack", () => {
+            if (typeof window.mmPrevTrack === "function") {
+                window.mmPrevTrack();
+            } else if (prevBtn) {
+                prevBtn.click();
+            }
+        });
+
+        navigator.mediaSession.setActionHandler("nexttrack", () => {
+            if (typeof window.mmNextTrack === "function") {
+                window.mmNextTrack();
+            } else if (nextBtn) {
+                nextBtn.click();
+            }
+        });
+
+        navigator.mediaSession.setActionHandler("seekto", (details) => {
+            if (details.seekTime !== undefined && !isNaN(details.seekTime)) {
+                audio.currentTime = details.seekTime;
+                updatePositionState();
+            }
+        });
+
+        navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+            const skip = details.seekOffset || 10;
+            audio.currentTime = Math.max(audio.currentTime - skip, 0);
+            updatePositionState();
+        });
+
+        navigator.mediaSession.setActionHandler("seekforward", (details) => {
+            const skip = details.seekOffset || 10;
+            audio.currentTime = Math.min(audio.currentTime + skip, audio.duration || audio.currentTime + skip);
+            updatePositionState();
+        });
+    }
+
+    audio.addEventListener("play", () => {
+        isPlaying = true;
+        toggleBtn.textContent = "⏸";
+        if ("mediaSession" in navigator) {
+            navigator.mediaSession.playbackState = "playing";
+        }
+        updatePositionState();
+    });
+
+    audio.addEventListener("pause", () => {
+        isPlaying = false;
+        toggleBtn.textContent = "▶";
+        if ("mediaSession" in navigator) {
+            navigator.mediaSession.playbackState = "paused";
+        }
+        updatePositionState();
+    });
+
+    audio.addEventListener("loadedmetadata", updatePositionState);
+    audio.addEventListener("timeupdate", updatePositionState);
+
     window.addEventListener("beforeunload", () => {
         if (audio && !audio.paused && audio.src) {
             localStorage.setItem("mm_audio_state", JSON.stringify({
@@ -31,6 +147,7 @@ function initPlayerLogic() {
                 isPlaying: true,
                 title: titleEl.textContent,
                 artist: artistEl.textContent,
+                album: currentTrack ? currentTrack.album : "",
                 cover: coverEl.src
             }));
         }
@@ -40,45 +157,42 @@ function initPlayerLogic() {
         if (!audio.src) return;
         if (isPlaying) {
             audio.pause();
-            toggleBtn.textContent = "▶";
         } else {
             audio.play();
-            toggleBtn.textContent = "⏸";
         }
-        isPlaying = !isPlaying;
     });
 
-    // Fonction globale pour lancer la lecture d'un morceau n'importe où sur le site
     window.mmPlayTrack = function (track) {
         if (!track || !track.url) return;
+        currentTrack = track;
         audio.src = track.url;
         titleEl.textContent = track.title || "Morceau sans titre";
         artistEl.textContent = track.artist || "Morgann Music";
         if (track.cover) coverEl.src = track.cover;
 
-        // Si un temps de départ est spécifié (ex: reprise après changement de page)
+        updateMediaSession(track);
+
         if (track.startTime) {
             audio.currentTime = track.startTime;
         }
 
         audio.play().then(() => {
-            isPlaying = true;
-            toggleBtn.textContent = "⏸";
+            updateMediaSession(track);
+            updatePositionState();
         }).catch(err => console.error("Erreur lecture audio:", err));
     };
 
-    // 2. Restaurer et relancer la musique automatiquement si elle jouait avant le changement de page
     const savedState = localStorage.getItem("mm_audio_state");
     if (savedState) {
-        localStorage.removeItem("mm_audio_state"); // Nettoyage immédiat
+        localStorage.removeItem("mm_audio_state");
         try {
             const state = JSON.parse(savedState);
             if (state.isPlaying && state.url) {
-                // Petit délai pour laisser le DOM et le lecteur s'initialiser proprement
                 setTimeout(() => {
                     window.mmPlayTrack({
                         title: state.title,
                         artist: state.artist,
+                        album: state.album,
                         url: state.url,
                         cover: state.cover,
                         startTime: state.currentTime
