@@ -8,7 +8,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title id="page-meta-title">Morgann Music Play - Sortie</title>
 
-    <!-- Balises Open Graph / SEO dynamiques pour le partage -->
     <meta property="og:type" content="music.album" id="og-type">
     <meta property="og:title" content="Sortie musicale - Morgann Music CP" id="og-title">
     <meta property="og:description" content="Découvrez cette sortie en haute qualité sur le label Morgann Music CP."
@@ -17,14 +16,10 @@
     <meta property="og:audio" content="" id="og-audio">
     <meta property="og:site_name" content="Morgann Music CP">
 
-    <!-- Schéma.org JSON-LD dynamique -->
     <script type="application/ld+json" id="schemaOrgData"></script>
 
-    <!-- Color Thief pour extraire les couleurs de la pochette -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.0/color-thief.umd.js"></script>
-    <!-- CSS de la sidebar -->
     <link rel="stylesheet" href="/assets/sidebar/sidebar.css">
-    <!-- CSS du lecteur flottant -->
     <link rel="stylesheet" href="/assets/player/player.css">
     <style>
         :root {
@@ -64,12 +59,10 @@
             position: relative;
         }
 
-        /* Bannière mobile pochette masquée sur ordinateur */
         .mobile-cover-banner {
             display: none;
         }
 
-        /* En-tête de la sortie */
         .release-hero {
             display: flex;
             align-items: flex-end;
@@ -171,12 +164,19 @@
             transition: color 0.5s ease;
         }
 
+        .artist-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 8px 14px;
+            margin-bottom: 12px;
+        }
+
         .artist-name {
             font-size: 1.4rem;
             font-weight: 600;
             color: var(--hero-text);
             opacity: 0.85;
-            margin-bottom: 12px;
             cursor: pointer;
             display: inline-block;
             transition: opacity 0.2s, color 0.5s ease;
@@ -188,13 +188,32 @@
             text-decoration: underline;
         }
 
+        .release-feats-line {
+            font-size: 1.05rem;
+            font-weight: 500;
+            color: var(--hero-text-secondary);
+            opacity: 0.9;
+            transition: color 0.5s ease;
+        }
+
+        .feat-tag {
+            color: var(--hero-text);
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .feat-tag:hover {
+            color: var(--accent-dynamic);
+            text-decoration: underline;
+        }
+
         .meta-badges {
             display: flex;
             gap: 15px;
             align-items: center;
         }
 
-        /* Badge Dolby Atmos fortement agrandi sur ordinateur */
         .dolby-icon {
             height: 52px;
             width: auto;
@@ -210,7 +229,6 @@
             transition: color 0.5s ease;
         }
 
-        /* Section Tracklist (Fond blanc fixe, texte fixe sombre) */
         .tracklist-section {
             background: var(--card-bg);
             border-radius: 24px;
@@ -276,6 +294,13 @@
             color: #1d1d1f;
         }
 
+        .track-title-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 2px;
+        }
+
         .track-title {
             font-size: 1.05rem;
             font-weight: 600;
@@ -283,6 +308,15 @@
             overflow: hidden;
             text-overflow: ellipsis;
             color: #1d1d1f;
+        }
+
+        .track-feats {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #6e6e73;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .track-right {
@@ -327,7 +361,6 @@
             background: rgba(0, 0, 0, 0.08);
         }
 
-        /* Menu contextuel */
         .context-menu {
             position: absolute;
             right: 30px;
@@ -361,7 +394,6 @@
             color: var(--accent-dynamic);
         }
 
-        /* Infos bas de page (Fond blanc fixe, texte fixe sombre) */
         .release-footer-info {
             background: var(--card-bg);
             border-radius: 20px;
@@ -386,7 +418,6 @@
             color: #1d1d1f;
         }
 
-        /* Modale de partage */
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -489,7 +520,6 @@
             line-height: 1.5;
         }
 
-        /* Adaptations pour mobile */
         @media (max-width: 768px) {
             .main-content {
                 margin-left: 0;
@@ -549,9 +579,17 @@
                 margin-bottom: 4px;
             }
 
+            .artist-row {
+                justify-content: center;
+            }
+
             .artist-name {
                 font-size: 1.15rem;
                 margin-bottom: 2px;
+            }
+
+            .release-feats-line {
+                font-size: 0.92rem;
             }
 
             .meta-badges {
@@ -581,6 +619,10 @@
                 font-size: 0.92rem;
             }
 
+            .track-feats {
+                font-size: 0.78rem;
+            }
+
             .release-footer-info {
                 padding: 18px 20px;
                 border-radius: 16px;
@@ -599,7 +641,6 @@
         <div id="content-loader" class="loading-container">Chargement de la sortie...</div>
     </main>
 
-    <!-- Modale de partage -->
     <div class="modal-overlay" id="share-modal">
         <div class="modal-card">
             <button class="modal-close" onclick="closeShareModal()">Fermer</button>
@@ -656,6 +697,73 @@
             return false;
         }
 
+        function parseArrayField(val) {
+            if (Array.isArray(val)) return val;
+            if (typeof val === "string" && val.trim()) {
+                try {
+                    const parsed = JSON.parse(val);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch (e) { }
+            }
+            return [];
+        }
+
+        function escapeHtml(str) {
+            return String(str || "").replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        async function loadFeatsMap() {
+            const map = new Map();
+            try {
+                const res = await fetch(`${API_WORKER}/api/feats`);
+                if (!res.ok) return map;
+                const data = await res.json();
+                const all = [];
+                if (Array.isArray(data)) all.push(...data);
+                else {
+                    if (Array.isArray(data.feats)) all.push(...data.feats);
+                    if (Array.isArray(data.legacyFeats)) all.push(...data.legacyFeats);
+                }
+                all.forEach(item => {
+                    if (!item) return;
+                    if (item.id !== undefined && item.id !== null && item.name) {
+                        map.set(String(item.id), String(item.name));
+                    }
+                    if (item.name) {
+                        map.set(String(item.name), String(item.name));
+                    }
+                });
+            } catch (e) {
+                console.warn("Impossible de charger la liste des feats :", e);
+            }
+            return map;
+        }
+
+        function resolveFeatsList(rawFeats, featsMap) {
+            const list = parseArrayField(rawFeats);
+            const names = [];
+            list.forEach(entry => {
+                if (!entry && entry !== 0) return;
+                if (typeof entry === "object") {
+                    const label = entry.name || featsMap.get(String(entry.id ?? "")) || "";
+                    if (label && !names.includes(label)) names.push(label);
+                } else {
+                    const key = String(entry).trim();
+                    if (!key) return;
+                    const label = featsMap.get(key) || key;
+                    if (!names.includes(label)) names.push(label);
+                }
+            });
+            return names;
+        }
+
+        function formatArtistWithFeats(artistName, featNames) {
+            if (!featNames || featNames.length === 0) return artistName;
+            return `${artistName} feat. ${featNames.join(', ')}`;
+        }
+
         const urlParams = new URLSearchParams(window.location.search);
         const releaseId = urlParams.get('id');
 
@@ -668,7 +776,10 @@
             }
 
             try {
-                const res = await fetch(`${API_WORKER}/api/releases/${releaseId}`);
+                const [res, featsMap] = await Promise.all([
+                    fetch(`${API_WORKER}/api/releases/${releaseId}`),
+                    loadFeatsMap()
+                ]);
                 if (!res.ok) throw new Error("Sortie introuvable");
                 const release = await res.json();
 
@@ -694,19 +805,20 @@
                 const staticCoverSrc = getMediaUrl(release.coverUrl || release.animatedCoverUrl);
                 const isAnimated = rawCoverUrl && (rawCoverUrl.endsWith('.mp4') || rawCoverUrl.endsWith('.mov'));
 
-                // Gestion de la version de la sortie entre parenthèses
                 const releaseVersion = release.versionLine || release.version_line || release.version || "";
                 const displayTitle = releaseVersion ? `${release.title} (${releaseVersion})` : release.title;
+                const artistName = release.artistName || 'Artiste inconnu';
+                const releaseFeats = resolveFeatsList(release.feats, featsMap);
+                const artistDisplayWithFeats = formatArtistWithFeats(artistName, releaseFeats);
 
-                const releaseTitleText = `${displayTitle} - ${release.artistName || 'Artiste'}`;
-                const releaseDescText = `Découvrez ${displayTitle} par ${release.artistName || 'Artiste'} sur Morgann Music CP.`;
+                const releaseTitleText = `${displayTitle} - ${artistDisplayWithFeats}`;
+                const releaseDescText = `Découvrez ${displayTitle} par ${artistDisplayWithFeats} sur Morgann Music CP.`;
 
                 document.getElementById('page-meta-title').innerText = releaseTitleText;
                 document.getElementById('og-title').setAttribute('content', releaseTitleText);
                 document.getElementById('og-description').setAttribute('content', releaseDescText);
                 document.getElementById('og-image').setAttribute('content', staticCoverSrc);
 
-                // Injection dynamique du schéma JSON-LD depuis la BDD (schema_json ou schemaJson)
                 const schemaTag = document.getElementById('schemaOrgData');
                 const customSchema = release.schema_json || release.schemaJson;
 
@@ -725,7 +837,7 @@
                             "description": releaseDescText,
                             "byArtist": {
                                 "@type": "MusicGroup",
-                                "name": release.artistName || "Artiste"
+                                "name": artistDisplayWithFeats
                             }
                         };
                         schemaTag.textContent = JSON.stringify(defaultSchema, null, 2);
@@ -740,13 +852,13 @@
                         "description": releaseDescText,
                         "byArtist": {
                             "@type": "MusicGroup",
-                            "name": release.artistName || "Artiste"
+                            "name": artistDisplayWithFeats
                         }
                     };
                     schemaTag.textContent = JSON.stringify(defaultSchema, null, 2);
                 }
 
-                const tracks = release.tracks || [];
+                const tracks = parseArrayField(release.tracks);
                 if (!isUpcoming && tracks.length > 0 && tracks[0].fileUrl) {
                     const primaryAudioWavUrl = getMediaUrl(tracks[0].fileUrl);
                     document.getElementById('og-audio').setAttribute('content', primaryAudioWavUrl);
@@ -761,13 +873,15 @@
                     } catch (e) { }
                 }
 
-                const artistName = release.artistName || 'Artiste inconnu';
+                const releaseFeatsHtml = releaseFeats.length > 0
+                    ? `<span class="release-feats-line">feat. ${releaseFeats.map(name => `<span class="feat-tag" onclick="goToArtist('${escapeHtml(name).replace(/'/g, "\\'")}')">${escapeHtml(name)}</span>`).join(', ')}</span>`
+                    : '';
 
                 container.innerHTML = `
                     <div class="mobile-cover-banner">
                         ${isAnimated
                         ? `<video src="${coverSrc}" autoplay loop muted playsinline crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile"></video>`
-                        : `<img src="${coverSrc}" alt="${release.title}" crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile">`
+                        : `<img src="${coverSrc}" alt="${escapeHtml(release.title)}" crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile">`
                     }
                     </div>
 
@@ -776,16 +890,19 @@
                             <div class="cover-container" id="cover-box">
                                 ${isAnimated
                         ? `<video src="${coverSrc}" autoplay loop muted playsinline crossorigin="anonymous" id="source-media"></video>`
-                        : `<img src="${coverSrc}" alt="${release.title}" crossorigin="anonymous" id="source-media">`
+                        : `<img src="${coverSrc}" alt="${escapeHtml(release.title)}" crossorigin="anonymous" id="source-media">`
                     }
                             </div>
                             <button class="btn-share btn-share-desktop" onclick="openShareModal()">🔗 Partager / Intégrer</button>
                         </div>
                         <div class="release-info">
                             ${isUpcoming ? `<div class="upcoming-banner">⏳ Prochainement • Sortie prévue le ${formattedLongDate}</div>` : ''}
-                            <span class="release-type">${release.type || 'Single'}</span>
-                            <h1 id="release-title">${displayTitle}</h1>
-                            <div class="artist-name" onclick="goToArtist('${artistName.replace(/'/g, "\\'")}')">${artistName}</div>
+                            <span class="release-type">${escapeHtml(release.type || 'Single')}</span>
+                            <h1 id="release-title">${escapeHtml(displayTitle)}</h1>
+                            <div class="artist-row">
+                                <div class="artist-name" onclick="goToArtist('${escapeHtml(artistName).replace(/'/g, "\\'")}')">${escapeHtml(artistName)}</div>
+                                ${releaseFeatsHtml}
+                            </div>
                             
                             <button class="btn-share btn-share-mobile" onclick="openShareModal()">🔗 Partager / Intégrer</button>
                             
@@ -804,9 +921,9 @@
                     <div class="release-footer-info">
                         <p>📅 ${formattedLongDate}</p>
                         <p>🎵 ${tracks.length} piste${tracks.length > 1 ? 's' : ''}</p>
-                        <p>℗ ${release.copyrightLineP || 'Morgann Music CP'}</p>
-                        <p>© ${release.copyrightLineC || artistName || 'Morgann Music CP'}</p>
-                        <p>Label : <strong>${release.labelName || 'Morgann Music CP'}</strong></p>
+                        <p>℗ ${escapeHtml(release.copyrightLineP || 'Morgann Music CP')}</p>
+                        <p>© ${escapeHtml(release.copyrightLineC || artistName || 'Morgann Music CP')}</p>
+                        <p>Label : <strong>${escapeHtml(release.labelName || 'Morgann Music CP')}</strong></p>
                     </div>
                 `;
 
@@ -817,21 +934,27 @@
                 } else {
                     tracksContainer.innerHTML = tracks.map((track, index) => {
                         let trackTitle = typeof track === 'object' ? (track.title || track.name || 'Piste ' + (index + 1)) : track;
-
-                        // Gestion de la version de la piste entre parenthèses
                         let trackVersion = typeof track === 'object' ? (track.version || track.versionLine || track.version_line || "") : "";
                         let fullTrackTitle = trackVersion ? `${trackTitle} (${trackVersion})` : trackTitle;
+                        let trackFeats = typeof track === 'object' ? resolveFeatsList(track.feats, featsMap) : [];
+                        let trackArtistDisplay = formatArtistWithFeats(artistName, trackFeats);
+                        let trackFeatsHtml = trackFeats.length > 0
+                            ? `<span class="track-feats">feat. ${escapeHtml(trackFeats.join(', '))}</span>`
+                            : '';
 
                         if (isUpcoming) {
                             return `
                                 <div class="track-item track-locked" title="Disponible le ${formattedLongDate}">
                                     <div class="track-left">
                                         <span class="track-number">${index + 1}</span>
-                                        <span class="track-title">${fullTrackTitle}</span>
+                                        <div class="track-title-group">
+                                            <span class="track-title">${escapeHtml(fullTrackTitle)}</span>
+                                            ${trackFeatsHtml}
+                                        </div>
                                     </div>
                                     <div class="track-right">
                                         <span class="track-locked-badge">Bientôt disponible</span>
-                                        <div class="track-duration">${track.duration || ''}</div>
+                                        <div class="track-duration">${escapeHtml(track.duration || '')}</div>
                                     </div>
                                 </div>
                             `;
@@ -840,17 +963,20 @@
                         const trackFileUrl = getMediaUrl(track.fileUrl || track.url);
 
                         return `
-                            <div class="track-item" onclick="triggerPlay('${fullTrackTitle.replace(/'/g, "\\'")}', '${artistName.replace(/'/g, "\\'")}', '${trackFileUrl}', '${staticCoverSrc}')" oncontextmenu="openContextMenu(event, ${index})">
+                            <div class="track-item" onclick="triggerPlay('${escapeHtml(fullTrackTitle).replace(/'/g, "\\'")}', '${escapeHtml(trackArtistDisplay).replace(/'/g, "\\'")}', '${trackFileUrl}', '${staticCoverSrc}')" oncontextmenu="openContextMenu(event, ${index})">
                                 <div class="track-left">
                                     <span class="track-number">${index + 1}</span>
-                                    <span class="track-title">${fullTrackTitle}</span>
+                                    <div class="track-title-group">
+                                        <span class="track-title">${escapeHtml(fullTrackTitle)}</span>
+                                        ${trackFeatsHtml}
+                                    </div>
                                 </div>
                                 <div class="track-right">
-                                    <div class="track-duration">${track.duration || ''}</div>
+                                    <div class="track-duration">${escapeHtml(track.duration || '')}</div>
                                     <button class="btn-track-menu" onclick="event.stopPropagation(); toggleContextMenu(event, ${index})">⋮</button>
                                 </div>
                                 <div class="context-menu" id="ctx-menu-${index}">
-                                    <div class="context-menu-item" onclick="actionQueue(event, '${fullTrackTitle.replace(/'/g, "\\'")}')">Lire en suite</div>
+                                    <div class="context-menu-item" onclick="actionQueue(event, '${escapeHtml(fullTrackTitle).replace(/'/g, "\\'")}')">Lire en suite</div>
                                 </div>
                             </div>
                         `;
@@ -865,7 +991,6 @@
                 if (mediaElement) {
                     const applyThemeFromElement = (el) => {
                         try {
-                            let imgTarget = el;
                             const canvas = document.createElement('canvas');
                             canvas.width = el.tagName === 'VIDEO' ? (el.videoWidth || 300) : (el.naturalWidth || el.width || 300);
                             canvas.height = el.tagName === 'VIDEO' ? (el.videoHeight || 300) : (el.naturalHeight || el.height || 300);
@@ -1024,6 +1149,7 @@
             e.stopPropagation();
             alert(`"${title}" a été ajouté à la file d'attente.`);
         }
+
         function openShareModal() {
             const currentUrl = window.location.href;
             const releaseTitle = document.getElementById('release-title')?.innerText || 'Sortie musicale';
