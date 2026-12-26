@@ -668,11 +668,30 @@
 
         function getMediaUrl(url) {
             if (!url) return '';
+            // Déjà une URL complète de l'API (ou une image intégrée) : on ne la transforme pas
+            if (url.startsWith('data:') || url.startsWith(`${API_WORKER}/`)) return url;
+            url = url.replace(/^\/?api\/files\//, '');
             if (url.startsWith('http://') || url.startsWith('https://')) {
                 return `${API_WORKER}/api/proxy-download?url=${encodeURIComponent(url)}`;
             }
             const cleanPath = url.startsWith('/') ? url.slice(1) : url;
             return `${API_WORKER}/api/files/${cleanPath}`;
+        }
+
+        // Si une pochette ne charge pas : 1) sans CORS, 2) URL d'origine, 3) journal d'erreur
+        function secureCover(el, rawUrl) {
+            const attempts = [el.getAttribute('src')];
+            if (/^https?:\/\//.test(rawUrl || '')) attempts.push(rawUrl);
+            let i = 0;
+            el.addEventListener('error', () => {
+                if (el.hasAttribute('crossorigin')) el.removeAttribute('crossorigin');
+                else i++;
+                if (i < attempts.length) {
+                    el.src = attempts[i];
+                } else {
+                    console.error('Pochette introuvable :', attempts);
+                }
+            });
         }
 
         function hasCatalogMmcp(rel) {
@@ -927,6 +946,11 @@
                     </div>
                 `;
 
+                ['source-media', 'source-media-mobile'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) secureCover(el, rawCoverUrl);
+                });
+
                 const tracksContainer = document.getElementById('tracks-list');
 
                 if (tracks.length === 0) {
@@ -1095,7 +1119,7 @@
                     };
 
                     if (mediaElement.tagName === 'IMG') {
-                        if (mediaElement.complete) applyThemeFromElement(mediaElement);
+                        if (mediaElement.complete && mediaElement.naturalWidth) applyThemeFromElement(mediaElement);
                         else mediaElement.onload = () => applyThemeFromElement(mediaElement);
                     } else if (mediaElement.tagName === 'VIDEO') {
                         mediaElement.onloadeddata = () => applyThemeFromElement(mediaElement);
