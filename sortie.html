@@ -12,9 +12,14 @@
     <meta property="og:title" content="Sortie musicale - Morgann Music CP" id="og-title">
     <meta property="og:description" content="Découvrez cette sortie en haute qualité sur le label Morgann Music CP."
         id="og-description">
-    <meta property="og:image" content="" id="og-image">
+    <meta property="og:image" content="https://mm-cp.uk/assets/img/icon/apple-touch-icon.png" id="og-image">
     <meta property="og:audio" content="" id="og-audio">
     <meta property="og:site_name" content="Morgann Music CP">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Sortie musicale - Morgann Music CP" id="twitter-title">
+    <meta name="twitter:description" content="Découvrez cette sortie en haute qualité sur le label Morgann Music CP."
+        id="twitter-description">
+    <meta name="twitter:image" content="https://mm-cp.uk/assets/img/icon/apple-touch-icon.png" id="twitter-image">
 
     <script type="application/ld+json" id="schemaOrgData"></script>
 
@@ -95,6 +100,13 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
+        }
+
+        /* La vidéo animée se superpose à la pochette statique (toujours présente dans le DOM) */
+        .cover-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
         }
 
         .btn-share {
@@ -544,6 +556,13 @@
                 mask-image: radial-gradient(ellipse 150% 90% at 50% 0%, #000 45%, transparent 100%);
             }
 
+            /* La vidéo animée mobile se superpose à la pochette statique */
+            .mobile-cover-banner video {
+                position: absolute;
+                top: 0;
+                left: 0;
+            }
+
             .release-hero {
                 padding: 0 16px;
                 flex-direction: column;
@@ -821,8 +840,12 @@
 
                 const rawCoverUrl = release.animatedCoverUrl || release.coverUrl;
                 const coverSrc = getMediaUrl(rawCoverUrl);
-                const staticCoverSrc = getMediaUrl(release.coverUrl || release.animatedCoverUrl);
-                const isAnimated = rawCoverUrl && (rawCoverUrl.endsWith('.mp4') || rawCoverUrl.endsWith('.mov'));
+                const coverImageCandidate = release.coverUrl || release.cover_url || "";
+                const isVideoUrl = value => /\.(mp4|mov|webm)(?:$|\?)/i.test(String(value || ""));
+                const staticCoverSrc = coverImageCandidate && !isVideoUrl(coverImageCandidate)
+                    ? getMediaUrl(coverImageCandidate)
+                    : "/assets/img/icon/apple-touch-icon.png";
+                const isAnimated = rawCoverUrl && isVideoUrl(rawCoverUrl);
 
                 const releaseVersion = release.versionLine || release.version_line || release.version || "";
                 const displayTitle = releaseVersion ? `${release.title} (${releaseVersion})` : release.title;
@@ -832,11 +855,15 @@
 
                 const releaseTitleText = `${displayTitle} - ${artistDisplayWithFeats}`;
                 const releaseDescText = `Découvrez ${displayTitle} par ${artistDisplayWithFeats} sur Morgann Music CP.`;
+                const coverAltText = `Pochette de ${displayTitle} de ${artistDisplayWithFeats}`;
 
                 document.getElementById('page-meta-title').innerText = releaseTitleText;
                 document.getElementById('og-title').setAttribute('content', releaseTitleText);
                 document.getElementById('og-description').setAttribute('content', releaseDescText);
                 document.getElementById('og-image').setAttribute('content', staticCoverSrc);
+                document.getElementById('twitter-title').setAttribute('content', releaseTitleText);
+                document.getElementById('twitter-description').setAttribute('content', releaseDescText);
+                document.getElementById('twitter-image').setAttribute('content', staticCoverSrc);
 
                 const schemaTag = document.getElementById('schemaOrgData');
                 const customSchema = release.schema_json || release.schemaJson;
@@ -844,6 +871,7 @@
                 if (customSchema) {
                     try {
                         const schemaObj = typeof customSchema === 'string' ? JSON.parse(customSchema) : customSchema;
+                        if (schemaObj && typeof schemaObj === "object") schemaObj.image = staticCoverSrc;
                         schemaTag.textContent = JSON.stringify(schemaObj, null, 2);
                     } catch (e) {
                         console.warn("Erreur parsing schema_json sortie, repli sur le schéma par défaut :", e);
@@ -852,7 +880,7 @@
                             "@type": "MusicAlbum",
                             "name": displayTitle,
                             "url": window.location.href,
-                            "image": window.location.origin + staticCoverSrc,
+                            "image": staticCoverSrc,
                             "description": releaseDescText,
                             "byArtist": {
                                 "@type": "MusicGroup",
@@ -867,7 +895,7 @@
                         "@type": "MusicAlbum",
                         "name": displayTitle,
                         "url": window.location.href,
-                        "image": window.location.origin + staticCoverSrc,
+                        "image": staticCoverSrc,
                         "description": releaseDescText,
                         "byArtist": {
                             "@type": "MusicGroup",
@@ -898,19 +926,19 @@
 
                 container.innerHTML = `
                     <div class="mobile-cover-banner">
+                        <img src="${staticCoverSrc}" alt="${escapeHtml(coverAltText)}" crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile-img">
                         ${isAnimated
-                        ? `<video src="${coverSrc}" autoplay loop muted playsinline crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile"></video>`
-                        : `<img src="${coverSrc}" alt="${escapeHtml(release.title)}" crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile">`
-                    }
+                        ? `<video src="${coverSrc}" poster="${staticCoverSrc}" autoplay loop muted playsinline crossorigin="anonymous" class="mobile-cover-media" id="source-media-mobile"></video>`
+                        : ''}
                     </div>
 
                     <div class="release-hero">
                         <div class="cover-wrapper">
                             <div class="cover-container" id="cover-box">
+                                <img src="${staticCoverSrc}" alt="${escapeHtml(coverAltText)}" crossorigin="anonymous" id="source-media-img">
                                 ${isAnimated
-                        ? `<video src="${coverSrc}" autoplay loop muted playsinline crossorigin="anonymous" id="source-media"></video>`
-                        : `<img src="${coverSrc}" alt="${escapeHtml(release.title)}" crossorigin="anonymous" id="source-media">`
-                    }
+                        ? `<video src="${coverSrc}" poster="${staticCoverSrc}" autoplay loop muted playsinline crossorigin="anonymous" id="source-media"></video>`
+                        : ''}
                             </div>
                             <button class="btn-share btn-share-desktop" onclick="openShareModal()">🔗 Partager / Intégrer</button>
                         </div>
@@ -949,6 +977,10 @@
                 ['source-media', 'source-media-mobile'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) secureCover(el, rawCoverUrl);
+                });
+                ['source-media-img', 'source-media-mobile-img'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) secureCover(el, release.coverUrl || rawCoverUrl);
                 });
 
                 const tracksContainer = document.getElementById('tracks-list');
@@ -1011,7 +1043,7 @@
                     document.querySelectorAll('.context-menu').forEach(m => m.classList.remove('active'));
                 });
 
-                const mediaElement = document.getElementById('source-media') || document.getElementById('source-media-mobile');
+                const mediaElement = document.getElementById('source-media') || document.getElementById('source-media-mobile') || document.getElementById('source-media-img') || document.getElementById('source-media-mobile-img');
                 if (mediaElement) {
                     const applyThemeFromElement = (el) => {
                         try {

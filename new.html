@@ -324,7 +324,7 @@
                     directGrid.innerHTML = directReleases.map(rel => `
                         <div class="card" onclick="window.location.href='sortie.html?id=${rel.id}'">
                             <div class="card-img-wrapper">
-                                <img src="${getMediaUrl(rel.coverUrl)}" alt="${rel.title}" loading="lazy">
+                                <img src="${getMediaUrl(rel.coverUrl)}" alt="Pochette de ${rel.title} de ${rel.artistName || 'Artiste inconnu'}" loading="lazy">
                             </div>
                             <div class="card-title" title="${rel.title}">${rel.title}</div>
                             <div class="card-subtitle" title="${rel.artistName}">${rel.artistName || 'Artiste inconnu'}</div>
@@ -351,7 +351,7 @@
                     deliveredGrid.innerHTML = deliveredReleases.map(rel => `
                         <div class="card" onclick="window.location.href='sortie.html?id=${rel.id}'">
                             <div class="card-img-wrapper">
-                                <img src="${getMediaUrl(rel.coverUrl)}" alt="${rel.title}" loading="lazy">
+                                <img src="${getMediaUrl(rel.coverUrl)}" alt="Pochette de ${rel.title} de ${rel.artistName || 'Artiste inconnu'}" loading="lazy">
                             </div>
                             <div class="card-title" title="${rel.title}">${rel.title}</div>
                             <div class="card-subtitle" title="${rel.artistName}">${rel.artistName || 'Artiste inconnu'}</div>
@@ -373,7 +373,7 @@
                     artistsGrid.innerHTML = filteredArtists.map(art => `
                         <div class="card artist-card" onclick="window.location.href='artiste.html?id=${art.id || encodeURIComponent(art.name)}'">
                             <div class="card-img-wrapper">
-                                <img src="${getMediaUrl(art.photo || art.logoUrl)}" alt="${art.name}" loading="lazy">
+                                <img src="${getMediaUrl(art.photo || art.logoUrl)}" alt="Photo de profil de ${art.name}" loading="lazy">
                             </div>
                             <div class="card-title" title="${art.name}">${art.name}</div>
                             <div class="card-subtitle">${art.primaryGenre || 'Musique'}</div>

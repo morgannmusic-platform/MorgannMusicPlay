@@ -7,6 +7,9 @@ document.addEventListener("DOMContentLoaded", () => {
         .then(html => {
             container.innerHTML = html;
             initPlayerLogic();
+            import("/assets/player/liquid-glass.js")
+                .then(({ initLiquidGlassForChromium }) => initLiquidGlassForChromium())
+                .catch(err => console.error("Erreur de chargement de liquid-glass :", err));
         })
         .catch(err => console.error("Erreur de chargement du lecteur :", err));
 });

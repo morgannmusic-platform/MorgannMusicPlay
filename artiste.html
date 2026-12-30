@@ -7,11 +7,11 @@
     <title>Artiste - Morgann Music CP</title>
 
     <!-- Balises Open Graph / Réseaux sociaux (mises à jour dynamiquement) -->
-    <meta property="OG:TITLE" id="metaOgTitle" content="Artiste - Morgann Music CP">
-    <meta property="OG:DESCRIPTION" id="metaOgDesc"
+    <meta property="og:title" id="metaOgTitle" content="Artiste - Morgann Music CP">
+    <meta property="og:description" id="metaOgDesc"
         content="Découvrez le profil, les liens et les dernières sorties de l'artiste sur Morgann Music CP.">
-    <meta property="OG:IMAGE" id="metaOgImage" content="https://mm-cp.uk/assets/img/icons/sombre.png">
-    <meta property="OG:TYPE" content="website">
+    <meta property="og:image" id="metaOgImage" content="https://mm-cp.uk/assets/img/icon/apple-touch-icon.png">
+    <meta property="og:type" content="website">
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
     <meta name="twitter:title" id="metaTwitterTitle" content="Artiste - Morgann Music CP">
     <meta name="twitter:description" id="metaTwitterDesc"
         content="Découvrez le profil, les liens et les dernières sorties de l'artiste sur Morgann Music CP.">
-    <meta name="twitter:image" id="metaTwitterImage" content="https://mm-cp.uk/assets/img/icons/sombre.png">
+    <meta name="twitter:image" id="metaTwitterImage" content="https://mm-cp.uk/assets/img/icon/apple-touch-icon.png">
 
     <!-- Emplacement d'injection du Schema.org -->
     <div id="schemaContainer"></div>
@@ -552,7 +552,7 @@
                 <a href="#" class="latest-release-card hidden" id="latestReleaseCard">
                     <div class="latest-header">Dernière sortie</div>
                     <div class="latest-body">
-                        <img id="latestCover" src="" alt="Cover" class="latest-cover">
+                        <img id="latestCover" src="" alt="Pochette de la dernière sortie" class="latest-cover">
                         <div class="latest-info">
                             <div class="latest-title" id="latestTitle">Titre</div>
                             <div class="latest-artist" id="latestArtist">Artiste</div>
@@ -671,7 +671,8 @@
             document.title = `${name} - Morgann Music CP`;
 
             const shareDesc = artist.description ? artist.description.substring(0, 150) + '...' : `Découvrez le profil et les musiques de ${name} sur Morgann Music CP.`;
-            const shareImage = photoUrl || bannerUrl || 'https://mm-cp.uk/assets/img/icons/sombre.png';
+            const shareImage = photoUrl || logoUrl || bannerUrl || 'https://mm-cp.uk/assets/img/icon/apple-touch-icon.png';
+            const artistImages = [photoUrl, logoUrl, bannerUrl].filter(Boolean);
 
             document.getElementById('metaOgTitle').setAttribute('content', `${name} - Morgann Music CP`);
             document.getElementById('metaOgDesc').setAttribute('content', shareDesc);
@@ -685,34 +686,34 @@
             const schemaContainer = document.getElementById('schemaContainer');
             const customSchema = artist.schema_json || artist.schemaJson;
 
-            if (customSchema && typeof customSchema === 'string') {
-                if (customSchema.includes('<script')) {
-                    schemaContainer.innerHTML = customSchema;
-                } else {
-                    const scriptTag = document.createElement('script');
-                    scriptTag.type = 'application/ld+json';
-                    scriptTag.textContent = customSchema;
-                    schemaContainer.appendChild(scriptTag);
+            const defaultSchema = {
+                "@context": "https://schema.org",
+                "@type": "MusicGroup",
+                "name": name,
+                "url": window.location.href,
+                "image": artistImages.length ? artistImages : shareImage,
+                "description": shareDesc,
+                ...(logoUrl ? { logo: logoUrl } : {})
+            };
+            let schemaObject = defaultSchema;
+            if (customSchema) {
+                try {
+                    const parsed = typeof customSchema === 'string'
+                        ? JSON.parse(customSchema.replace(/<\/?script[^>]*>/g, '').trim())
+                        : customSchema;
+                    if (parsed && typeof parsed === 'object') schemaObject = { ...defaultSchema, ...parsed };
+                } catch (e) {
+                    console.warn("Erreur parsing schema_json artiste, repli sur le schéma par défaut :", e);
                 }
-            } else if (customSchema && typeof customSchema === 'object') {
-                const scriptTag = document.createElement('script');
-                scriptTag.type = 'application/ld+json';
-                scriptTag.textContent = JSON.stringify(customSchema, null, 2);
-                schemaContainer.appendChild(scriptTag);
-            } else {
-                const defaultSchema = {
-                    "@context": "https://schema.org",
-                    "@type": "MusicGroup",
-                    "name": name,
-                    "url": window.location.href,
-                    "image": shareImage,
-                    "description": shareDesc
-                };
-                const scriptTag = document.createElement('script');
-                scriptTag.type = 'application/ld+json';
-                scriptTag.textContent = JSON.stringify(defaultSchema, null, 2);
-                schemaContainer.appendChild(scriptTag);
             }
+            if (schemaObject && typeof schemaObject === 'object') {
+                schemaObject.image = artistImages.length ? artistImages : shareImage;
+                if (logoUrl) schemaObject.logo = logoUrl;
+            }
+            const scriptTag = document.createElement('script');
+            scriptTag.type = 'application/ld+json';
+            scriptTag.textContent = JSON.stringify(schemaObject, null, 2);
+            schemaContainer.appendChild(scriptTag);
             // -----------------------------------------------------------------------------
 
             const useBanner = Boolean(bannerUrl);
@@ -723,10 +724,10 @@
 
                 headerContainer.innerHTML = `
                     <div class="banner-wrapper" id="headerWrapper">
-                        <img src="${proxyBannerUrl}" alt="${name}" class="banner-img" id="headerImg" crossorigin="anonymous">
+                        <img src="${proxyBannerUrl}" alt="Bannière de ${name}" class="banner-img" id="headerImg" crossorigin="anonymous">
                         <div class="banner-overlay" id="bannerOverlay">
                             <div class="artist-title-container" id="titleContainer">
-                                ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
+                                ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
                             </div>
                         </div>
                     </div>
@@ -734,16 +735,16 @@
 
                 setupColorThief(proxyBannerUrl);
             } else {
-                const defaultPhoto = 'https://mm-cp.uk/assets/img/icons/sombre.png';
+                const defaultPhoto = 'https://mm-cp.uk/assets/img/icon/apple-touch-icon.png';
                 const finalPhotoUrl = photoUrl || defaultPhoto;
 
                 if (isMobile) {
                     headerContainer.innerHTML = `
                         <div class="mobile-pdp-banner">
-                            <img src="${finalPhotoUrl}" alt="${name}" class="mobile-pdp-img" id="headerImg" crossorigin="anonymous" onerror="this.src='${defaultPhoto}'">
+                            <img src="${finalPhotoUrl}" alt="Photo de ${name}" class="mobile-pdp-img" id="headerImg" crossorigin="anonymous" onerror="this.src='${defaultPhoto}'">
                             <div class="mobile-pdp-overlay">
                                 <div class="artist-title-container">
-                                    ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
+                                    ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-blurred" data-text="${name}">${name}</h1>`}
                                 </div>
                             </div>
                         </div>
@@ -752,10 +753,10 @@
                     headerContainer.innerHTML = `
                         <div class="profile-hero-section">
                             <div class="profile-avatar-wrapper">
-                                <img src="${finalPhotoUrl}" alt="${name}" class="profile-avatar-img" id="headerImg" crossorigin="anonymous" onerror="this.src='${defaultPhoto}'">
+                                <img src="${finalPhotoUrl}" alt="Photo de ${name}" class="profile-avatar-img" id="headerImg" crossorigin="anonymous" onerror="this.src='${defaultPhoto}'">
                             </div>
                             <div class="artist-title-container">
-                                ${logoUrl ? `<img src="${logoUrl}" alt="${name}" class="artist-logo">` : `<h1 class="artist-name-plain">${name}</h1>`}
+                                ${logoUrl ? `<img src="${logoUrl}" alt="Logo de ${name}" class="artist-logo">` : `<h1 class="artist-name-plain">${name}</h1>`}
                             </div>
                         </div>
                     `;
@@ -842,6 +843,7 @@
 
                 document.querySelector('#latestReleaseCard .latest-header').innerText = isUpcomingLatest ? 'Prochainement' : 'Dernière sortie';
                 document.getElementById('latestCover').src = resolveImageUrl(coverRaw);
+                document.getElementById('latestCover').alt = `Pochette de ${latest.title || ''} de ${latest.artistName || latest.artist_name || name}`;
                 document.getElementById('latestTitle').innerText = latest.title || "Titre récent";
                 document.getElementById('latestArtist').innerText = latest.artistName || latest.artist_name || name;
 
@@ -879,7 +881,7 @@
 
                 return `
                     <a href="sortie.html?id=${relId}" class="release-item-card">
-                        <img src="${cover}" alt="${title}" class="release-item-cover" loading="lazy">
+                        <img src="${cover}" alt="Pochette de ${title} de ${name}" class="release-item-cover" loading="lazy">
                         <div class="release-item-info">
                             <div class="release-item-title" title="${title}">${title}</div>
                             <div class="release-item-type">${subLabel}</div>
